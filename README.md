@@ -5,8 +5,8 @@ Built with Python, FastAPI, Streamlit, LangGraph, and Chroma.
 
 ## Features
 
-- Upload multiple PDFs with progress and per-file results.
-- Retry failed uploads without resending successful files in the same session.
+- Upload and index multiple PDFs.
+- View upload results and retry failed files.
 - Chat with your documents and view tool activity.
 - Download conversations as Markdown.
 - Use Gemini or an OpenAI-compatible model provider.
@@ -44,8 +44,7 @@ python -m streamlit run frontend/app.py
 Open http://localhost:8501. Select PDFs in the sidebar, click **Index selected PDFs**,
 and ask a question. Use **Download chat notes** to save your conversation.
 
-**New Chat** clears the conversation, but keeps indexed documents. Upload history
-lasts for the browser session. Uploading a revised PDF does not remove earlier content.
+**New Chat** starts a fresh conversation. Indexed documents remain available.
 
 ## Tests
 
@@ -57,7 +56,7 @@ These tests run without model API calls. This demo does not include user account
 or separate document storage for each user.
 
 <details>
-<summary>Original license notice</summary>
+<summary>License</summary>
 
 MIT License
 

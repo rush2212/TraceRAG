@@ -1,154 +1,84 @@
-# TraceRAG - 可追溯知识库问答服务
+# TraceRAG
 
-[![Offline tests](https://github.com/Mootra/langchain-chat-app/actions/workflows/offline-tests.yml/badge.svg)](https://github.com/Mootra/langchain-chat-app/actions/workflows/offline-tests.yml)
+Ask questions about PDFs and public web pages, and get answers with source citations.
+Built with Python, FastAPI, Streamlit, LangGraph, and Chroma.
 
-TraceRAG is a Python knowledge-base question-answering service built with FastAPI, Streamlit, and LangGraph. It ingests PDFs and public web pages, streams agent and tool events through SSE, returns answers with stable source citations, and provides an offline retrieval-evaluation CLI for measuring search quality.
+## Features
 
-The project focuses on traceable RAG application engineering: separating ingestion, retrieval, reranking, agent execution, conversation state, and evaluation so each part can be tested independently. It builds on existing model and retrieval libraries rather than claiming to implement a foundation model, embedding model, or vector database from scratch.
+- Upload multiple PDFs with progress and per-file results.
+- Retry failed uploads without resending successful files in the same session.
+- Chat with your documents and view tool activity.
+- Download conversations as Markdown.
+- Use Gemini or an OpenAI-compatible model provider.
 
-## What the project demonstrates
+## Setup
 
-- A FastAPI backend with synchronous and Server-Sent Events chat endpoints.
-- A Streamlit UI for model configuration, chat, tool events, and PDF upload.
-- A LangGraph ReAct agent with SQLite-backed conversation state.
-- PDF and public-web ingestion into a Chroma vector store.
-- Hugging Face embeddings, similarity retrieval, and optional FlashRank reranking.
-- Stable source citations and raw retrieved documents preserved as tool artifacts.
-- An offline evaluation harness for Hit Rate@K, mean reciprocal rank, and expected-source recall.
-- Upload path/size validation, public-URL validation, secret isolation, and dependency-light CI tests.
+Use Python 3.11 or 3.12. From the project folder on Linux or macOS:
 
-## Architecture
-
-```mermaid
-flowchart LR
-    UI["Streamlit UI"] -->|"HTTP / SSE"| API["FastAPI API"]
-    API --> AGENT["LangGraph agent"]
-    AGENT --> TOOLS["RAG and sandbox tools"]
-    TOOLS --> RETRIEVER["Chroma retriever"]
-    RETRIEVER --> RERANK["FlashRank reranker"]
-    RERANK --> MODEL["Gemini or OpenAI-compatible model"]
-    AGENT --> STATE["SQLite conversation state"]
-    UPLOAD["PDF or public URL"] --> INGEST["Load, split, embed"]
-    INGEST --> RETRIEVER
-    RETRIEVER --> EVAL["Offline retrieval evaluation"]
-```
-
-Important code locations:
-
-```text
-backend/main.py                  FastAPI endpoints and upload boundary
-backend/agent_service.py         LangGraph agent, tools, and conversation state
-backend/langchain_qa_backend.py  ingestion, vector store, reranking, RAG chain
-backend/rag/formatting.py        cited answer formatting
-backend/rag/evaluation.py        dependency-light retrieval metrics
-backend/runtime_config.py        runtime paths, origins, and upload policy
-backend/url_policy.py            public HTTP/HTTPS URL validation
-frontend/app.py                  Streamlit interface
-tools/evaluate_retrieval.py      evaluation CLI using the current vector store
-tests/                            offline unit and source-contract tests
-```
-
-## Local setup
-
-Python 3.11 or 3.12 is recommended. The embedding and reranking dependencies are sizeable, so the first installation and first embedding-model load can take several minutes.
-
-Windows PowerShell:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
-Copy-Item backend\.env.example backend\.env
-notepad backend\.env
+cp backend/.env.example backend/.env
 ```
 
-At minimum, configure `GOOGLE_API_KEY` for the default Gemini provider. Alternatively, set `LLM_PROVIDER=openai_compatible` and configure the corresponding base URL, model, and API key.
+Add your `GOOGLE_API_KEY` to `backend/.env`. For another provider, set
+`LLM_PROVIDER=openai_compatible`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_API_KEY`.
+Keep your `.env` file private.
 
-Never commit `backend/.env`. The repository tracks only `backend/.env.example`.
+## Run
 
-## Run the application
+Start the backend:
 
-Start the backend from the repository root:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
+```bash
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Start the frontend in a second terminal:
+In a second terminal, activate the same environment and start the interface:
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-$env:BACKEND_URL='http://127.0.0.1:8000'
+```bash
+source .venv/bin/activate
 python -m streamlit run frontend/app.py
 ```
 
-The backend health endpoint is available at `http://127.0.0.1:8000/` and the Streamlit UI defaults to `http://127.0.0.1:8501/`.
+Open http://localhost:8501. Select PDFs in the sidebar, click **Index selected PDFs**,
+and ask a question. Use **Download chat notes** to save your conversation.
 
-### Working with documents
+**New Chat** clears the conversation, but keeps indexed documents. Upload history
+lasts for the browser session. Uploading a revised PDF does not remove earlier content.
 
-Select one or more PDFs from the sidebar and click **Index selected PDFs**, then ask for a summary or investigate a claim in the documents. A progress bar tracks the batch, and **Session upload history** shows each file's size and indexing result. A failed file does not stop the remaining uploads; click the indexing button again to retry failures while skipping successful uploads.
+## Tests
 
-Upload detection compares both the filename and file contents, so a revised PDF with the same name is submitted again. This tracking belongs to the current browser session, not a persistent inventory of the vector store. Uploading a revision does not remove earlier indexed content.
-
-Use **Download chat notes** to save the conversation as Markdown after asking a question. **New Chat** starts a fresh conversation; it does not remove indexed documents from the knowledge base.
-
-Docker Compose is also available:
-
-```powershell
-docker compose up --build
-```
-
-## Offline tests
-
-The core security, formatting, evaluation, and frontend-contract tests do not call a model provider and do not download embedding models:
-
-```powershell
+```bash
 python -m unittest discover -s tests -v
-python -m compileall -q backend tests tools
 ```
 
-GitHub Actions runs the same checks and rejects tracked `.env`, bytecode, database, and cache files.
+These tests run without model API calls. This demo does not include user accounts
+or separate document storage for each user.
 
-## Retrieval evaluation
+<details>
+<summary>Original license notice</summary>
 
-1. Index the documents that will form the evaluation corpus.
-2. Copy `evaluation/rag_cases.example.jsonl` and replace the sample entries with real questions and expected source names.
-3. Run the evaluator without calling the chat model:
+MIT License
 
-```powershell
-python tools/evaluate_retrieval.py --cases evaluation/rag_cases.jsonl --k 5
-```
+Copyright (c) 2026 Mootra
 
-Example output shape:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-```json
-{
-  "evaluated_cases": 20,
-  "hit_rate_at_k": 0.85,
-  "mean_reciprocal_rank": 0.71,
-  "expected_source_recall_at_k": 0.78
-}
-```
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-These numbers are an output example, not a claimed benchmark. Only report metrics produced from a committed dataset and a reproducible vector-store snapshot.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
-## Security boundaries
-
-- Only PDF uploads are accepted, with a configurable maximum byte size.
-- Upload filenames cannot contain directory components or unsupported characters.
-- URL ingestion permits only HTTP/HTTPS targets that resolve exclusively to public IP addresses.
-- Localhost, private, loopback, link-local, reserved, and credentialed URLs are rejected.
-- Provider keys belong in `backend/.env` or deployment secrets, never in Git.
-- The synchronous agent endpoint logs provider failures server-side and returns a generic client error.
-
-This remains a demo, not a production multi-tenant service. It does not yet provide authentication, per-user vector-store isolation, rate limiting, or a full end-to-end test against live providers.
-
-## Current limitations and next work
-
-- Add authenticated users and isolate chat/vector data per account.
-- Replace user-supplied API keys in request bodies with server-managed provider profiles.
-- Commit a real retrieval evaluation dataset and publish reproducible results.
-- Add integration tests with fake model and embedding implementations.
-- Record request latency, retrieval depth, tool failures, and provider error rates.
+</details>

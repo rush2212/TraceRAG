@@ -1,0 +1,51 @@
+# Python bytecode and build outputs
+__pycache__/
+*.py[cod]
+*.pyd
+*.egg-info/
+build/
+dist/
+
+# Local environments and secrets
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+ENV/
+
+# IDE and operating-system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Test and tooling caches
+.coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.scannerwork/
+
+# Streamlit local state
+.streamlit/cache/
+.streamlit/server_state.json
+.streamlit/secrets.toml
+secrets.toml
+
+# Runtime data, vector stores, databases, uploads, and logs
+backend/data/
+backend/temp_uploads/
+backend/chroma_db_*/
+chroma_langchain_db/
+data/
+*.db
+*.sqlite3
+*.log
+
+# Local evaluation output
+evaluation/results/
+
